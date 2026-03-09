@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../src/infrastructure/persistence/postgres/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("POSTGRES_URL")
+}
+
+enum IngestionRunStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model Product {
+  id                   String            @id @default(uuid()) @db.Uuid
+  externalProductId    String            @unique @map("external_product_id")
+  productUrl           String?           @map("product_url")
+  title                String
+  titleRaw             String            @map("title_raw")
+  slug                 String?
+  ratingAvg            Float?            @map("rating_avg")
+  reviewsCount         Int?              @map("reviews_count")
+  latestReviewedAtSeen DateTime?         @map("latest_reviewed_at_seen")
+  brandId              String?           @db.Uuid @map("brand_id")
+  sellerId             String?           @db.Uuid @map("seller_id")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+  brand                Brand?            @relation(fields: [brandId], references: [id])
+  seller               Seller?           @relation(fields: [sellerId], references: [id])
+  categories           ProductCategory[]
+
+  @@index([latestReviewedAtSeen(sort: Desc)], map: "products_latest_reviewed_at_seen_idx")
+  @@map("products")
+}
+
+model Category {
+  id        String            @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String            @unique
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+  products  ProductCategory[]
+
+  @@map("categories")
+}
+
+model ProductCategory {
+  productId  String   @db.Uuid @map("product_id")
+  categoryId String   @db.Uuid @map("category_id")
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([productId, categoryId])
+  @@map("product_categories")
+}
+
+model Brand {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @unique
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  products  Product[]
+
+  @@map("brands")
+}
+
+model Seller {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @unique
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  products  Product[]
+
+  @@map("sellers")
+}
+
+model IngestionRun {
+  id                String             @id @default(uuid()) @db.Uuid
+  externalProductId String             @map("external_product_id")
+  status            IngestionRunStatus @default(PENDING)
+  startedAt         DateTime           @default(now()) @map("started_at")
+  finishedAt        DateTime?          @map("finished_at")
+  reviewsFound      Int                @default(0) @map("reviews_found")
+  reviewsInserted   Int                @default(0) @map("reviews_inserted")
+  reviewsUpdated    Int                @default(0) @map("reviews_updated")
+  reviewsUnchanged  Int                @default(0) @map("reviews_unchanged")
+  errorMessage      String?            @map("error_message")
+  createdAt         DateTime           @default(now()) @map("created_at")
+
+  @@index([externalProductId, startedAt(sort: Desc)], map: "ingestion_runs_external_product_id_started_at_idx")
+  @@map("ingestion_runs")
+}

@@ -1,0 +1,29 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../src/infrastructure/persistence/mongo/generated/client"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("MONGO_URL")
+}
+
+model Review {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  externalProductId String
+  externalReviewId  String
+  rating            Float
+  authorName        String
+  title             String?
+  body              String
+  reviewedAt        DateTime
+  contentHash       String
+  sourcePayload     Json
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([externalProductId, externalReviewId])
+  @@index([externalProductId, reviewedAt(sort: Desc)])
+  @@index([externalProductId, rating])
+  @@map("reviews")
+}
